@@ -5,6 +5,7 @@ from werkzeug.exceptions import HTTPException
 
 from app.config import Config
 from app.routes.auth_routes import auth_bp
+from app.routes.profile_routes import profile_bp
 from app.routes.records_routes import records_bp
 
 
@@ -23,6 +24,7 @@ def create_app() -> Flask:
     CORS(app, resources={r'/api/*': {'origins': app.config['CORS_ORIGINS']}})
 
     app.register_blueprint(auth_bp)
+    app.register_blueprint(profile_bp)
     app.register_blueprint(records_bp)
 
     @app.route('/api/health', methods=['GET'])
@@ -32,7 +34,7 @@ def create_app() -> Flask:
         return jsonify({
             'success': configured,
             'message': (
-                'Backend de PlanCerca funcionando correctamente'
+                'Backend de FitYav funcionando correctamente'
                 if configured
                 else 'Faltan variables de entorno de Supabase'
             ),

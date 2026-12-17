@@ -1,0 +1,925 @@
+This file is a merged representation of the entire codebase, combined into a single document by Repomix.
+
+<file_summary>
+This section contains a summary of this file.
+
+<purpose>
+This file contains a packed representation of the entire repository's contents.
+It is designed to be easily consumable by AI systems for analysis, code review,
+or other automated processes.
+</purpose>
+
+<file_format>
+The content is organized as follows:
+1. This summary section
+2. Repository information
+3. Directory structure
+4. Repository files (if enabled)
+5. Multiple file entries, each consisting of:
+  - File path as an attribute
+  - Full contents of the file
+</file_format>
+
+<usage_guidelines>
+- This file should be treated as read-only. Any changes should be made to the
+  original repository files, not this packed version.
+- When processing this file, use the file path to distinguish
+  between different files in the repository.
+- Be aware that this file may contain sensitive information. Handle it with
+  the same level of security as you would the original repository.
+</usage_guidelines>
+
+<notes>
+- Some files may have been excluded based on .gitignore rules and Repomix's configuration
+- Binary files are not included in this packed representation. Please refer to the Repository Structure section for a complete list of file paths, including binary files
+- Files matching patterns in .gitignore are excluded
+- Files matching default ignore patterns are excluded
+- Files are sorted by Git change count (files with more changes are at the bottom)
+</notes>
+
+</file_summary>
+
+<directory_structure>
+.postman/
+  resources.yaml
+app/
+  routes/
+    __init__.py
+    auth_routes.py
+    records_routes.py
+  __init__.py
+  config.py
+  schemas.py
+  supabase_client.py
+postman/
+  globals/
+    workspace.globals.yaml
+.env.example
+.gitignore
+requirements.txt
+run.py
+</directory_structure>
+
+<files>
+This section contains the contents of the repository's files.
+
+<file path=".postman/resources.yaml">
+# Use this workspace to collaborate
+workspace:
+  id: a187083a-3cce-467c-83e2-4b9a9dc434fc
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/
+</file>
+
+<file path="app/schemas.py">
+import re
+from datetime import date
+from typing import Any, Literal
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+EMAIL_PATTERN = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+
+
+class _BaseSchema(BaseModel):
+    model_config = ConfigDict(extra='ignore', str_strip_whitespace=True)
+
+
+# --- Autenticación ---
+class RegisterSchema(_BaseSchema):
+    name: str = Field(min_length=2, max_length=120)
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=8, max_length=128)
+
+    @field_validator('email')
+    @classmethod
+    def validar_email(cls, value: str) -> str:
+        clean = value.lower()
+        if not EMAIL_PATTERN.match(clean):
+            raise ValueError('Correo electrónico inválido')
+        return clean
+
+
+class LoginSchema(_BaseSchema):
+    email: str = Field(min_length=5, max_length=254)
+    password: str = Field(min_length=1, max_length=128)
+
+    @field_validator('email')
+    @classmethod
+    def validar_email(cls, value: str) -> str:
+        clean = value.lower()
+        if not EMAIL_PATTERN.match(clean):
+            raise ValueError('Correo electrónico inválido')
+        return clean
+
+
+class RefreshSchema(_BaseSchema):
+    refresh_token: str = Field(min_length=10)
+
+
+# --- Tablas de registros ---
+class StrengthRoutineCreate(_BaseSchema):
+    name: str = Field(min_length=1, max_length=120)
+    exercises: list[dict[str, Any]] = Field(min_length=1)
+
+
+class StrengthRoutineUpdate(_BaseSchema):
+    name: str | None = Field(default=None, min_length=1, max_length=120)
+    exercises: list[dict[str, Any]] | None = Field(default=None, min_length=1)
+
+
+class StrengthWorkoutCreate(_BaseSchema):
+    routine_id: str | int | None = None
+    routine_name: str = Field(min_length=1, max_length=120)
+    duration_seconds: int = Field(ge=0, le=86400)
+    total_volume_kg: float = Field(ge=0)
+    completed_sets: int = Field(ge=0, le=500)
+    exercises_log: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class StrengthWorkoutUpdate(_BaseSchema):
+    routine_id: str | int | None = None
+    routine_name: str | None = Field(default=None, min_length=1, max_length=120)
+    duration_seconds: int | None = Field(default=None, ge=0, le=86400)
+    total_volume_kg: float | None = Field(default=None, ge=0)
+    completed_sets: int | None = Field(default=None, ge=0, le=500)
+    exercises_log: list[dict[str, Any]] | None = None
+
+
+class CardioRecordCreate(_BaseSchema):
+    activity_name: str = Field(min_length=1, max_length=120)
+    duration_min: int = Field(gt=0, le=1440)
+    distance_km: float = Field(ge=0, le=500)
+    calories: int = Field(ge=0, le=20000)
+    intensity: Literal['Baja', 'Media', 'Alta']
+    notes: str = Field(default='', max_length=500)
+
+
+class CardioRecordUpdate(_BaseSchema):
+    activity_name: str | None = Field(default=None, min_length=1, max_length=120)
+    duration_min: int | None = Field(default=None, gt=0, le=1440)
+    distance_km: float | None = Field(default=None, ge=0, le=500)
+    calories: int | None = Field(default=None, ge=0, le=20000)
+    intensity: Literal['Baja', 'Media', 'Alta'] | None = None
+    notes: str | None = Field(default=None, max_length=500)
+
+
+MealTime = Literal['Desayuno', 'Almuerzo', 'Cena', 'Snack', 'Hidratación']
+
+
+class NutritionHydrationCreate(_BaseSchema):
+    entry_type: Literal['nutrition', 'hydration']
+    title: str = Field(min_length=1, max_length=160)
+    meal_time: MealTime
+    water_ml: int = Field(default=0, ge=0, le=20000)
+    calories: int = Field(default=0, ge=0, le=20000)
+    protein_g: float = Field(default=0, ge=0, le=1000)
+    notes: str = Field(default='', max_length=500)
+
+
+class NutritionHydrationUpdate(_BaseSchema):
+    entry_type: Literal['nutrition', 'hydration'] | None = None
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    meal_time: MealTime | None = None
+    water_ml: int | None = Field(default=None, ge=0, le=20000)
+    calories: int | None = Field(default=None, ge=0, le=20000)
+    protein_g: float | None = Field(default=None, ge=0, le=1000)
+    notes: str | None = Field(default=None, max_length=500)
+
+
+class DailyStepLogCreate(_BaseSchema):
+    step_date: date
+    steps: int = Field(ge=0, le=500000)
+    goal: int = Field(default=8000, gt=0, le=500000)
+
+
+class DailyStepLogUpdate(_BaseSchema):
+    step_date: date | None = None
+    steps: int | None = Field(default=None, ge=0, le=500000)
+    goal: int | None = Field(default=None, gt=0, le=500000)
+
+
+RECORD_SCHEMAS: dict[str, tuple[type[_BaseSchema], type[_BaseSchema]]] = {
+    'strength_routines': (StrengthRoutineCreate, StrengthRoutineUpdate),
+    'strength_workouts': (StrengthWorkoutCreate, StrengthWorkoutUpdate),
+    'cardio_records': (CardioRecordCreate, CardioRecordUpdate),
+    'nutrition_hydration_records': (NutritionHydrationCreate, NutritionHydrationUpdate),
+    'daily_step_logs': (DailyStepLogCreate, DailyStepLogUpdate),
+}
+
+
+def format_validation_error(error: ValidationError) -> str:
+    first = error.errors()[0] if error.errors() else None
+    if not first:
+        return 'Datos inválidos'
+    field = '.'.join(str(part) for part in first.get('loc', ()))
+    msg = first.get('msg', 'valor inválido')
+    return f'Campo "{field}": {msg}' if field else msg
+</file>
+
+<file path="postman/globals/workspace.globals.yaml">
+name: Globals
+values: []
+</file>
+
+<file path=".env.example">
+SUPABASE_URL=https://tu-proyecto.supabase.co
+SUPABASE_KEY=tu_clave_anon_o_publishable
+SECRET_KEY=cambia-esta-clave-por-una-aleatoria-larga
+FLASK_DEBUG=false
+CORS_ORIGINS=*
+PORT=5000
+</file>
+
+<file path=".gitignore">
+venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+</file>
+
+<file path="requirements.txt">
+annotated-types==0.8.0
+anyio==4.16.0
+blinker==1.9.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.0
+deprecation==2.1.0
+Flask==3.1.3
+flask-cors==6.0.5
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+httpcore==1.0.9
+httpx==0.28.1
+hyperframe==6.1.0
+idna==3.20
+itsdangerous==2.2.0
+Jinja2==3.1.6
+MarkupSafe==3.0.4
+multidict==7.2.1
+packaging==26.4
+postgrest==2.34.1
+propcache==0.5.4
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+PyJWT==2.15.1
+python-dotenv==1.2.4
+realtime==2.34.1
+storage3==2.34.1
+supabase==2.34.1
+supabase-auth==2.34.1
+supabase-functions==2.34.1
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+websockets==15.0.1
+Werkzeug==3.1.9
+yarl==1.25.1
+</file>
+
+<file path="app/routes/__init__.py">
+
+</file>
+
+<file path="app/routes/auth_routes.py">
+from flask import Blueprint, request, jsonify
+from app.supabase_client import conectar_supabase
+
+auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
+
+
+@auth_bp.route('/register', methods=['POST'])
+def register():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        name = str(data.get('name', '')).strip()
+        email = str(data.get('email', '')).strip().lower()
+        password = str(data.get('password', ''))
+
+        if len(name) < 2:
+            return jsonify({
+                'success': False,
+                'message': 'El nombre debe tener al menos 2 caracteres'
+            }), 400
+
+        if not email or len(password) < 8:
+            return jsonify({
+                'success': False,
+                'message': 'Correo o contraseña inválidos'
+            }), 400
+
+        supabase = conectar_supabase()
+
+        response = supabase.auth.sign_up({
+            'email': email,
+            'password': password,
+            'options': {
+                'data': {
+                    'full_name': name
+                }
+            }
+        })
+
+        return jsonify({
+            'success': True,
+            'message': (
+                'Cuenta creada. Revisa tu correo para confirmar el registro.'
+                if not response.session
+                else 'Registro exitoso'
+            ),
+            'user': {
+                'id': str(response.user.id),
+                'email': response.user.email,
+                'name': name
+            }
+        }), 201
+
+    except Exception:
+        return jsonify({
+            'success': False,
+            'message': 'No se pudo registrar el usuario'
+        }), 400
+
+
+@auth_bp.route('/login', methods=['POST'])
+def login():
+    try:
+        data = request.get_json(silent=True) or {}
+
+        email = str(data.get('email', '')).strip().lower()
+        password = str(data.get('password', ''))
+
+        if not email or not password:
+            return jsonify({
+                'success': False,
+                'message': 'Completa todos los campos'
+            }), 400
+
+        supabase = conectar_supabase()
+
+        response = supabase.auth.sign_in_with_password({
+            'email': email,
+            'password': password
+        })
+
+        return jsonify({
+            'success': True,
+            'message': 'Inicio de sesión exitoso',
+            'access_token': response.session.access_token,
+            'refresh_token': response.session.refresh_token,
+            'user': {
+                'id': str(response.user.id),
+                'email': response.user.email,
+                'name': (
+                    response.user.user_metadata.get('full_name')
+                    or email.split('@')[0]
+                )
+            }
+        }), 200
+
+    except Exception:
+        return jsonify({
+            'success': False,
+            'message': 'Correo o contraseña incorrectos'
+        }), 401
+
+
+@auth_bp.route('/refresh', methods=['POST'])
+def refresh():
+    try:
+        data = request.get_json(silent=True) or {}
+        refresh_token = str(data.get('refresh_token', '')).strip()
+
+        if not refresh_token:
+            return jsonify({
+                'success': False,
+                'message': 'Refresh token requerido'
+            }), 400
+
+        supabase = conectar_supabase()
+        response = supabase.auth.refresh_session(refresh_token)
+
+        if not response.session or not response.user:
+            return jsonify({
+                'success': False,
+                'message': 'Sesión inválida o expirada'
+            }), 401
+
+        return jsonify({
+            'success': True,
+            'access_token': response.session.access_token,
+            'refresh_token': response.session.refresh_token,
+            'user': {
+                'id': str(response.user.id),
+                'email': response.user.email,
+                'name': (
+                    response.user.user_metadata.get('full_name')
+                    or response.user.email.split('@')[0]
+                )
+            }
+        }), 200
+
+    except Exception:
+        return jsonify({
+            'success': False,
+            'message': 'No se pudo renovar la sesión'
+        }), 401
+</file>
+
+<file path="app/config.py">
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+
+class Config:
+    SUPABASE_URL = os.getenv('SUPABASE_URL')
+    # Debe ser la clave anon/publishable para que las políticas RLS sigan aplicando.
+    SUPABASE_KEY = os.getenv('SUPABASE_KEY')
+
+    SECRET_KEY = os.getenv('SECRET_KEY')
+    DEBUG = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
+
+    raw_origins = os.getenv('CORS_ORIGINS', '*')
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in raw_origins.split(',')
+        if origin.strip()
+    ] or ['*']
+</file>
+
+<file path="app/supabase_client.py">
+from supabase import Client, create_client
+from app.config import Config
+
+
+def conectar_supabase() -> Client:
+    """
+    Crea un cliente de Supabase nuevo por petición para no compartir ni filtrar
+    el token JWT de PostgREST entre distintos usuarios.
+    """
+    if not Config.SUPABASE_URL or not Config.SUPABASE_KEY:
+        raise ValueError('Faltan las credenciales de Supabase (SUPABASE_URL / SUPABASE_KEY)')
+
+    return create_client(Config.SUPABASE_URL, Config.SUPABASE_KEY)
+</file>
+
+<file path="run.py">
+import os
+from app import create_app
+
+app = create_app()
+
+if __name__ == '__main__':
+    port = int(os.getenv('PORT', 5000))
+    app.run(
+        host='0.0.0.0',
+        port=port,
+        debug=app.config.get('DEBUG', False),
+    )
+</file>
+
+<file path="app/routes/records_routes.py">
+from datetime import date, datetime, timezone
+from flask import Blueprint, current_app, jsonify, request
+from postgrest.exceptions import APIError
+from pydantic import ValidationError
+
+from app.schemas import RECORD_SCHEMAS, format_validation_error
+from app.supabase_client import conectar_supabase
+
+records_bp = Blueprint('records', __name__, url_prefix='/api/records')
+
+DEFAULT_LIMIT = 200
+MAX_LIMIT = 500
+
+
+def _error_response(message: str, status_code: int):
+    return jsonify({'success': False, 'message': message}), status_code
+
+
+def _handle_postgrest_error(error: APIError, context: str, fallback_message: str):
+    code = getattr(error, 'code', '') or ''
+    current_app.logger.warning('PostgREST error en %s (%s): %s', context, code, error)
+
+    if code == '22P02':
+        return _error_response('Identificador o formato de dato inválido', 400)
+    if code == '23505':
+        return _error_response('Ya existe un registro con esos datos', 409)
+    if code == '23503':
+        return _error_response('Referencia inválida a otro registro', 400)
+    if code == '42501':
+        return _error_response('No tienes permisos para realizar esta acción', 403)
+    if code == '42P10':
+        return _error_response(
+            'Falta la restricción UNIQUE (user_id, step_date) en daily_step_logs',
+            500,
+        )
+
+    return _error_response(fallback_message, 500)
+
+
+def _parse_pagination():
+    raw_limit = request.args.get('limit')
+    raw_offset = request.args.get('offset')
+
+    limit = DEFAULT_LIMIT
+    offset = 0
+
+    if raw_limit is not None:
+        try:
+            limit = int(raw_limit)
+        except ValueError:
+            return None, None, _error_response('El parámetro limit debe ser numérico', 400)
+        if limit < 1 or limit > MAX_LIMIT:
+            return None, None, _error_response(f'limit debe estar entre 1 y {MAX_LIMIT}', 400)
+
+    if raw_offset is not None:
+        try:
+            offset = int(raw_offset)
+        except ValueError:
+            return None, None, _error_response('El parámetro offset debe ser numérico', 400)
+        if offset < 0:
+            return None, None, _error_response('offset no puede ser negativo', 400)
+
+    return limit, offset, None
+
+
+def obtener_cliente_autenticado():
+    authorization = request.headers.get('Authorization', '')
+    if not authorization.startswith('Bearer '):
+        return None, None, _error_response('Token de autenticación requerido', 401)
+
+    token = authorization.split(' ', 1)[1].strip()
+    if not token:
+        return None, None, _error_response('Token inválido', 401)
+
+    try:
+        supabase = conectar_supabase()
+        respuesta_usuario = supabase.auth.get_user(token)
+        usuario = getattr(respuesta_usuario, 'user', None)
+
+        if not usuario:
+            return None, None, _error_response('Sesión inválida o expirada', 401)
+
+        supabase.postgrest.auth(token)
+        return supabase, usuario.id, None
+
+    except Exception as error:
+        current_app.logger.warning('Error autenticando token: %s', repr(error))
+        return None, None, _error_response('Sesión inválida o expirada', 401)
+
+
+@records_bp.route('/dashboard', methods=['GET'])
+def obtener_dashboard():
+    """
+    Carga inicial consolidada en una sola validación de token contra Supabase Auth.
+    Acepta ?date=YYYY-MM-DD (fecha local del cliente) para devolver daily_step_log.
+    """
+    raw_date = request.args.get('date')
+    if raw_date:
+        try:
+            target_date = date.fromisoformat(raw_date).isoformat()
+        except ValueError:
+            return _error_response('El parámetro date debe tener formato YYYY-MM-DD', 400)
+    else:
+        target_date = datetime.now(timezone.utc).date().isoformat()
+
+    supabase, user_id, error = obtener_cliente_autenticado()
+    if error:
+        return error
+
+    try:
+        routines_res = (
+            supabase.table('strength_routines')
+            .select('*')
+            .eq('user_id', user_id)
+            .order('created_at', desc=True)
+            .limit(DEFAULT_LIMIT)
+            .execute()
+        )
+        workouts_res = (
+            supabase.table('strength_workouts')
+            .select('*')
+            .eq('user_id', user_id)
+            .order('created_at', desc=True)
+            .limit(DEFAULT_LIMIT)
+            .execute()
+        )
+        cardio_res = (
+            supabase.table('cardio_records')
+            .select('*')
+            .eq('user_id', user_id)
+            .order('created_at', desc=True)
+            .limit(DEFAULT_LIMIT)
+            .execute()
+        )
+        wellness_res = (
+            supabase.table('nutrition_hydration_records')
+            .select('*')
+            .eq('user_id', user_id)
+            .order('created_at', desc=True)
+            .limit(300)
+            .execute()
+        )
+        step_res = (
+            supabase.table('daily_step_logs')
+            .select('*')
+            .eq('user_id', user_id)
+            .eq('step_date', target_date)
+            .limit(1)
+            .execute()
+        )
+
+        return jsonify({
+            'success': True,
+            'data': {
+                'strength_routines': routines_res.data or [],
+                'strength_workouts': workouts_res.data or [],
+                'cardio_records': cardio_res.data or [],
+                'nutrition_hydration_records': wellness_res.data or [],
+                'daily_step_log': step_res.data[0] if step_res.data else None,
+            },
+        }), 200
+
+    except APIError as api_error:
+        return _handle_postgrest_error(
+            api_error,
+            'dashboard',
+            'No se pudo cargar el resumen inicial',
+        )
+    except Exception as unexpected:
+        current_app.logger.exception('Error en dashboard: %s', unexpected)
+        return _error_response('No se pudo cargar el resumen inicial', 500)
+
+
+@records_bp.route('/<tabla>', methods=['GET'])
+def listar_registros(tabla):
+    if tabla not in RECORD_SCHEMAS:
+        return _error_response('Tabla no permitida', 404)
+
+    limit, offset, pagination_error = _parse_pagination()
+    if pagination_error:
+        return pagination_error
+
+    raw_date = request.args.get('date')
+    raw_from = request.args.get('from')
+    raw_to = request.args.get('to')
+
+    if raw_date:
+        try:
+            date.fromisoformat(raw_date)
+        except ValueError:
+            return _error_response('El parámetro date debe tener formato YYYY-MM-DD', 400)
+
+    supabase, user_id, error = obtener_cliente_autenticado()
+    if error:
+        return error
+
+    try:
+        consulta = supabase.table(tabla).select('*').eq('user_id', user_id)
+
+        if tabla == 'daily_step_logs':
+            if raw_date:
+                consulta = consulta.eq('step_date', raw_date)
+            consulta = consulta.order('step_date', desc=True)
+        else:
+            if raw_from:
+                consulta = consulta.gte('created_at', raw_from)
+            if raw_to:
+                consulta = consulta.lt('created_at', raw_to)
+            consulta = consulta.order('created_at', desc=True)
+
+        consulta = consulta.range(offset, offset + limit - 1)
+        respuesta = consulta.execute()
+
+        return jsonify({
+            'success': True,
+            'data': respuesta.data or [],
+        }), 200
+
+    except APIError as api_error:
+        return _handle_postgrest_error(
+            api_error,
+            f'GET {tabla}',
+            'No se pudieron obtener los registros',
+        )
+    except Exception as unexpected:
+        current_app.logger.exception('Error listando %s: %s', tabla, unexpected)
+        return _error_response('No se pudieron obtener los registros', 500)
+
+
+@records_bp.route('/<tabla>', methods=['POST'])
+def crear_registro(tabla):
+    if tabla not in RECORD_SCHEMAS:
+        return _error_response('Tabla no permitida', 404)
+
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return _error_response('El cuerpo de la petición debe ser un objeto JSON', 400)
+
+    create_schema, _ = RECORD_SCHEMAS[tabla]
+    try:
+        modelo = create_schema.model_validate(datos)
+    except ValidationError as validation_error:
+        return _error_response(format_validation_error(validation_error), 400)
+
+    supabase, user_id, error = obtener_cliente_autenticado()
+    if error:
+        return error
+
+    datos_validados = modelo.model_dump(mode='json')
+    datos_validados['user_id'] = user_id
+
+    try:
+        if tabla == 'daily_step_logs':
+            respuesta = (
+                supabase.table(tabla)
+                .upsert(datos_validados, on_conflict='user_id,step_date')
+                .execute()
+            )
+            registro = respuesta.data[0] if respuesta.data else None
+            return jsonify({
+                'success': True,
+                'message': 'Pasos sincronizados correctamente',
+                'data': registro,
+            }), 200
+
+        respuesta = supabase.table(tabla).insert(datos_validados).execute()
+        registro = respuesta.data[0] if respuesta.data else None
+
+        return jsonify({
+            'success': True,
+            'message': 'Registro creado correctamente',
+            'data': registro,
+        }), 201
+
+    except APIError as api_error:
+        return _handle_postgrest_error(
+            api_error,
+            f'POST {tabla}',
+            'No se pudo crear el registro',
+        )
+    except Exception as unexpected:
+        current_app.logger.exception('Error creando registro en %s: %s', tabla, unexpected)
+        return _error_response('No se pudo crear el registro', 500)
+
+
+@records_bp.route('/<tabla>/<record_id>', methods=['PUT'])
+def actualizar_registro(tabla, record_id):
+    if tabla not in RECORD_SCHEMAS:
+        return _error_response('Tabla no permitida', 404)
+
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return _error_response('El cuerpo de la petición debe ser un objeto JSON', 400)
+
+    _, update_schema = RECORD_SCHEMAS[tabla]
+    try:
+        modelo = update_schema.model_validate(datos)
+    except ValidationError as validation_error:
+        return _error_response(format_validation_error(validation_error), 400)
+
+    datos_validados = modelo.model_dump(mode='json', exclude_unset=True)
+    if not datos_validados:
+        return _error_response('No se recibieron datos válidos para actualizar', 400)
+
+    supabase, user_id, error = obtener_cliente_autenticado()
+    if error:
+        return error
+
+    try:
+        respuesta = (
+            supabase.table(tabla)
+            .update(datos_validados)
+            .eq('id', record_id)
+            .eq('user_id', user_id)
+            .execute()
+        )
+
+        if not respuesta.data:
+            return _error_response('Registro no encontrado', 404)
+
+        return jsonify({
+            'success': True,
+            'message': 'Registro actualizado correctamente',
+            'data': respuesta.data[0],
+        }), 200
+
+    except APIError as api_error:
+        return _handle_postgrest_error(
+            api_error,
+            f'PUT {tabla}',
+            'No se pudo actualizar el registro',
+        )
+    except Exception as unexpected:
+        current_app.logger.exception('Error actualizando registro en %s: %s', tabla, unexpected)
+        return _error_response('No se pudo actualizar el registro', 500)
+
+
+@records_bp.route('/<tabla>/<record_id>', methods=['DELETE'])
+def eliminar_registro(tabla, record_id):
+    if tabla not in RECORD_SCHEMAS:
+        return _error_response('Tabla no permitida', 404)
+
+    supabase, user_id, error = obtener_cliente_autenticado()
+    if error:
+        return error
+
+    try:
+        respuesta = (
+            supabase.table(tabla)
+            .delete()
+            .eq('id', record_id)
+            .eq('user_id', user_id)
+            .execute()
+        )
+
+        if not respuesta.data:
+            return _error_response('Registro no encontrado', 404)
+
+        return jsonify({
+            'success': True,
+            'message': 'Registro eliminado correctamente',
+        }), 200
+
+    except APIError as api_error:
+        return _handle_postgrest_error(
+            api_error,
+            f'DELETE {tabla}',
+            'No se pudo eliminar el registro',
+        )
+    except Exception as unexpected:
+        current_app.logger.exception('Error eliminando registro de %s: %s', tabla, unexpected)
+        return _error_response('No se pudo eliminar el registro', 500)
+</file>
+
+<file path="app/__init__.py">
+import logging
+from flask import Flask, jsonify
+from flask_cors import CORS
+from werkzeug.exceptions import HTTPException
+
+from app.config import Config
+from app.routes.auth_routes import auth_bp
+from app.routes.records_routes import records_bp
+
+
+def create_app() -> Flask:
+    logging.basicConfig(
+        level=logging.DEBUG if Config.DEBUG else logging.INFO,
+        format='%(asctime)s [%(levelname)s] %(name)s: %(message)s',
+    )
+
+    app = Flask(__name__)
+    app.config.from_object(Config)
+
+    if not app.config.get('SECRET_KEY') and not app.config.get('DEBUG'):
+        app.logger.warning('SECRET_KEY no está configurada en variables de entorno.')
+
+    CORS(app, resources={r'/api/*': {'origins': app.config['CORS_ORIGINS']}})
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(records_bp)
+
+    @app.route('/api/health', methods=['GET'])
+    def health():
+        configured = bool(app.config.get('SUPABASE_URL') and app.config.get('SUPABASE_KEY'))
+        status_code = 200 if configured else 503
+        return jsonify({
+            'success': configured,
+            'message': (
+                'Backend de PlanCerca funcionando correctamente'
+                if configured
+                else 'Faltan variables de entorno de Supabase'
+            ),
+        }), status_code
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(error: HTTPException):
+        return jsonify({
+            'success': False,
+            'message': error.description or 'Error en la solicitud',
+        }), error.code
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_error(error: Exception):
+        app.logger.exception('Error no controlado: %s', error)
+        return jsonify({
+            'success': False,
+            'message': 'Error interno del servidor',
+        }), 500
+
+    return app
+</file>
+
+</files>

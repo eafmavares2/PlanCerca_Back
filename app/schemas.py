@@ -4,6 +4,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 EMAIL_PATTERN = re.compile(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+USERNAME_PATTERN = re.compile(r'^[a-z0-9_.]{3,30}$')
 
 
 class _BaseSchema(BaseModel):
@@ -122,6 +123,141 @@ class DailyStepLogUpdate(_BaseSchema):
     step_date: date | None = None
     steps: int | None = Field(default=None, ge=0, le=500000)
     goal: int | None = Field(default=None, gt=0, le=500000)
+
+
+# --- Perfil y medidas corporales ---
+SexType = Literal['male', 'female', 'other']
+ActivityLevel = Literal['sedentary', 'light', 'moderate', 'active', 'athlete']
+FitnessGoal = Literal['lose_fat', 'maintain', 'gain_muscle', 'endurance']
+WeightUnit = Literal['kg', 'lb']
+
+
+class ProfileUpdateSchema(_BaseSchema):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    username: str | None = Field(default=None, max_length=30)
+    bio: str | None = Field(default=None, max_length=200)
+    birth_date: date | None = None
+    sex: SexType | None = None
+    height_cm: float | None = Field(default=None, ge=80, le=250)
+    target_weight_kg: float | None = Field(default=None, ge=25, le=350)
+    activity_level: ActivityLevel | None = None
+    goal: FitnessGoal | None = None
+    weight_unit: WeightUnit | None = None
+    daily_step_goal: int | None = Field(default=None, ge=1000, le=100000)
+    daily_water_goal_ml: int | None = Field(default=None, ge=500, le=15000)
+    daily_active_minutes_goal: int | None = Field(default=None, ge=5, le=480)
+
+    @field_validator(
+        'full_name',
+        'username',
+        'bio',
+        'birth_date',
+        'sex',
+        'height_cm',
+        'target_weight_kg',
+        mode='before',
+    )
+    @classmethod
+    def vacio_a_none(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator('username')
+    @classmethod
+    def validar_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        clean = value.lower()
+        if not USERNAME_PATTERN.match(clean):
+            raise ValueError('Usa entre 3 y 30 caracteres (letras, números, _ o .)')
+        return clean
+
+    @field_validator('birth_date')
+    @classmethod
+    def validar_birth_date(cls, value: date | None) -> date | None:
+        if value is None:
+            return None
+        if value > date.today() or value < date(1900, 1, 1):
+            raise ValueError('Fecha de nacimiento fuera de rango')
+        return value
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    username: str | None = Field(default=None, max_length=30)
+    bio: str | None = Field(default=None, max_length=200)
+    birth_date: date | None = None
+    sex: SexType | None = None
+    height_cm: float | None = Field(default=None, ge=80, le=250)
+    target_weight_kg: float | None = Field(default=None, ge=25, le=350)
+    activity_level: ActivityLevel | None = None
+    goal: FitnessGoal | None = None
+    weight_unit: WeightUnit | None = None
+
+    @field_validator(
+        'full_name',
+        'username',
+        'bio',
+        'birth_date',
+        'sex',
+        'height_cm',
+        'target_weight_kg',
+        mode='before',
+    )
+    @classmethod
+    def vacio_a_none(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator('username')
+    @classmethod
+    def validar_username(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        clean = value.lower()
+        if not USERNAME_PATTERN.match(clean):
+            raise ValueError('Usa entre 3 y 30 caracteres (letras, números, _ o .)')
+        return clean
+
+    @field_validator('birth_date')
+    @classmethod
+    def validar_birth_date(cls, value: date | None) -> date | None:
+        if value is None:
+            return None
+        if value > date.today() or value < date(1900, 1, 1):
+            raise ValueError('Fecha de nacimiento fuera de rango')
+        return value
+
+
+class BodyMeasurementCreate(_BaseSchema):
+    weight_kg: float = Field(ge=20, le=400)
+    body_fat_pct: float | None = Field(default=None, ge=2, le=70)
+    muscle_mass_kg: float | None = Field(default=None, ge=10, le=200)
+    chest_cm: float | None = Field(default=None, ge=30, le=250)
+    waist_cm: float | None = Field(default=None, ge=30, le=250)
+    hip_cm: float | None = Field(default=None, ge=30, le=250)
+    arm_cm: float | None = Field(default=None, ge=10, le=100)
+    thigh_cm: float | None = Field(default=None, ge=20, le=150)
+    calf_cm: float | None = Field(default=None, ge=15, le=80)
+    neck_cm: float | None = Field(default=None, ge=15, le=80)
+    notes: str = Field(default='', max_length=300)
+
+    @field_validator(
+        'body_fat_pct',
+        'muscle_mass_kg',
+        'chest_cm',
+        'waist_cm',
+        'hip_cm',
+        'arm_cm',
+        'thigh_cm',
+        'calf_cm',
+        'neck_cm',
+        mode='before',
+    )
+    @classmethod
+    def vacio_a_none(cls, value: Any) -> Any:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
 
 RECORD_SCHEMAS: dict[str, tuple[type[_BaseSchema], type[_BaseSchema]]] = {
