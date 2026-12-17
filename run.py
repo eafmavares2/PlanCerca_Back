@@ -1,14 +1,12 @@
-
+import os
 from app import create_app
 
-# Crear aplicación Flask
 app = create_app()
 
-
-# Ejecutar servidor
 if __name__ == '__main__':
+    port = int(os.getenv('PORT', 5000))
     app.run(
         host='0.0.0.0',
-        port=5000,
-        debug=True
+        port=port,
+        debug=app.config.get('DEBUG', False),
     )

@@ -1,20 +1,17 @@
-
 from flask import Blueprint, request, jsonify
 from app.supabase_client import conectar_supabase
 
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 
-# REGISTRO DE USUARIOS
 @auth_bp.route('/register', methods=['POST'])
 def register():
-
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
 
-        name = data.get('name', '').strip()
-        email = data.get('email', '').strip().lower()
-        password = data.get('password', '')
+        name = str(data.get('name', '')).strip()
+        email = str(data.get('email', '')).strip().lower()
+        password = str(data.get('password', ''))
 
         if len(name) < 2:
             return jsonify({
@@ -54,22 +51,20 @@ def register():
             }
         }), 201
 
-    except Exception as error:
+    except Exception:
         return jsonify({
             'success': False,
             'message': 'No se pudo registrar el usuario'
         }), 400
 
 
-# INICIO DE SESIÓN
 @auth_bp.route('/login', methods=['POST'])
 def login():
-
     try:
-        data = request.get_json()
+        data = request.get_json(silent=True) or {}
 
-        email = data.get('email', '').strip().lower()
-        password = data.get('password', '')
+        email = str(data.get('email', '')).strip().lower()
+        password = str(data.get('password', ''))
 
         if not email or not password:
             return jsonify({
@@ -103,4 +98,46 @@ def login():
         return jsonify({
             'success': False,
             'message': 'Correo o contraseña incorrectos'
+        }), 401
+
+
+@auth_bp.route('/refresh', methods=['POST'])
+def refresh():
+    try:
+        data = request.get_json(silent=True) or {}
+        refresh_token = str(data.get('refresh_token', '')).strip()
+
+        if not refresh_token:
+            return jsonify({
+                'success': False,
+                'message': 'Refresh token requerido'
+            }), 400
+
+        supabase = conectar_supabase()
+        response = supabase.auth.refresh_session(refresh_token)
+
+        if not response.session or not response.user:
+            return jsonify({
+                'success': False,
+                'message': 'Sesión inválida o expirada'
+            }), 401
+
+        return jsonify({
+            'success': True,
+            'access_token': response.session.access_token,
+            'refresh_token': response.session.refresh_token,
+            'user': {
+                'id': str(response.user.id),
+                'email': response.user.email,
+                'name': (
+                    response.user.user_metadata.get('full_name')
+                    or response.user.email.split('@')[0]
+                )
+            }
+        }), 200
+
+    except Exception:
+        return jsonify({
+            'success': False,
+            'message': 'No se pudo renovar la sesión'
         }), 401

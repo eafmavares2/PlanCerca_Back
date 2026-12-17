@@ -1,21 +1,20 @@
-
 import os
 from dotenv import load_dotenv
 
-# Cargar las variables del archivo .env
 load_dotenv()
 
 
 class Config:
-
-    # Credenciales de Supabase
     SUPABASE_URL = os.getenv('SUPABASE_URL')
+    # Debe ser la clave anon/publishable para que las políticas RLS sigan aplicando.
     SUPABASE_KEY = os.getenv('SUPABASE_KEY')
 
-    # Configuración de Flask
-    SECRET_KEY = os.getenv(
-        'SECRET_KEY',
-        'plancerca-development-key'
-    )
+    SECRET_KEY = os.getenv('SECRET_KEY')
+    DEBUG = os.getenv('FLASK_DEBUG', 'false').lower() == 'true'
 
-    DEBUG = True
+    raw_origins = os.getenv('CORS_ORIGINS', '*')
+    CORS_ORIGINS = [
+        origin.strip()
+        for origin in raw_origins.split(',')
+        if origin.strip()
+    ] or ['*']
